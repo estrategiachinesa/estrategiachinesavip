@@ -17,7 +17,7 @@ import YoutubePlayer from '@/components/youtube-player';
 import { SignalForm } from '@/components/app/signal-form';
 import { SignalResult } from '@/components/app/signal-result';
 import { isMarketOpenForAsset } from '@/lib/market-hours';
-import { Loader2, AlertTriangle, BarChart, LogOut, ShieldAlert, Cpu, ShieldCheck } from 'lucide-react';
+import { Loader2, AlertTriangle, BarChart, LogOut, ShieldAlert, Cpu, ShieldCheck, Bell } from 'lucide-react';
 import { useFirebase, useDoc, useMemoFirebase } from '@/firebase';
 import { useAppConfig } from '@/firebase/config-provider';
 import { Button } from '@/components/ui/button';
@@ -37,6 +37,7 @@ import { OtcIntelligence } from '@/components/app/otc-intelligence';
 import CelestialOrbHero from '@/components/ui/quantum-grid-hero';
 import { SplineScene } from '@/components/ui/splite';
 import { PrivacySettingsModal } from '@/components/app/privacy-settings-modal';
+import { AnalyzerPopupModal } from '@/components/app/analyzer-popup-modal';
 import { playSignalSound } from '@/lib/audio';
 
 export type FormData = {
@@ -96,6 +97,10 @@ export default function AnalisadorPage() {
   const [isUpgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [isNewsWarningModalOpen, setIsNewsWarningModalOpen] = useState(false);
   const [isPrivacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [isNotificationPopupOpen, setIsNotificationPopupOpen] = useState(false);
+  const [dontShowPopupAgain, setDontShowPopupAgain] = useState(false);
+  const [hasUnreadPopup, setHasUnreadPopup] = useState(false);
+  const [hasTriggeredAutoPopup, setHasTriggeredAutoPopup] = useState(false);
   
   const [hasAgreedToNewsWarning, setHasAgreedToNewsWarning] = useState(false);
   const [currentDateInfo, setCurrentDateInfo] = useState('');
@@ -206,6 +211,107 @@ export default function AnalisadorPage() {
       document.documentElement.classList.remove('theme-premium');
     };
   }, [vipData]);
+
+  const popupStorageKey = user ? `analyzerPopupSeen_${user.uid}` : null;
+  const currentPopupVersion = Number(config?.analyzerPopupVersion) || 1;
+  const hasPopupContent = Boolean(
+    config?.analyzerPopupEnabled &&
+      (config?.analyzerPopupTitle?.trim() ||
+        config?.analyzerPopupMessage?.trim() ||
+        config?.analyzerPopupVideoUrl?.trim())
+  );
+
+  const persistPopupSeen = useCallback(
+    (hideForVersion: boolean) => {
+      if (!popupStorageKey) return;
+      try {
+        const loginTimestamp = localStorage.getItem('loginTimestamp');
+        localStorage.setItem(
+          popupStorageKey,
+          JSON.stringify({
+            version: currentPopupVersion,
+            seenAt: Date.now(),
+            loginTimestamp,
+            hideForVersion,
+          })
+        );
+      } catch {
+        // ignore storage errors
+      }
+      setHasUnreadPopup(false);
+    },
+    [popupStorageKey, currentPopupVersion]
+  );
+
+  useEffect(() => {
+    if (accessState !== 'granted' || isConfigLoading || !user || !popupStorageKey) {
+      return;
+    }
+
+    if (!hasPopupContent) {
+      setHasUnreadPopup(false);
+      setIsNotificationPopupOpen(false);
+      return;
+    }
+
+    let seen: {
+      version?: number;
+      seenAt?: number;
+      loginTimestamp?: string | null;
+      hideForVersion?: boolean;
+    } | null = null;
+
+    try {
+      const raw = localStorage.getItem(popupStorageKey);
+      if (raw) seen = JSON.parse(raw);
+    } catch {
+      seen = null;
+    }
+
+    const isNewCampaignVersion = !seen || seen.version !== currentPopupVersion;
+    setHasUnreadPopup(isNewCampaignVersion);
+    setDontShowPopupAgain(Boolean(!isNewCampaignVersion && seen?.hideForVersion));
+
+    if (!hasTriggeredAutoPopup) {
+      const currentLoginTs = localStorage.getItem('loginTimestamp');
+      const isDifferentLoginSession = Boolean(
+        seen && currentLoginTs && seen.loginTimestamp !== currentLoginTs
+      );
+      const shouldAutoOpen =
+        isNewCampaignVersion || (!seen?.hideForVersion && isDifferentLoginSession);
+
+      if (shouldAutoOpen) {
+        setHasTriggeredAutoPopup(true);
+        setIsNotificationPopupOpen(true);
+      }
+    }
+  }, [
+    accessState,
+    isConfigLoading,
+    user,
+    popupStorageKey,
+    hasPopupContent,
+    currentPopupVersion,
+    hasTriggeredAutoPopup,
+  ]);
+
+  const handleOpenNotificationPopup = () => {
+    if (!hasPopupContent) return;
+    setIsNotificationPopupOpen(true);
+    persistPopupSeen(dontShowPopupAgain);
+  };
+
+  const handleNotificationPopupOpenChange = (open: boolean) => {
+    setIsNotificationPopupOpen(open);
+    if (!open) {
+      persistPopupSeen(dontShowPopupAgain);
+    }
+  };
+
+  const handleConfirmCloseNotificationPopup = () => {
+    setIsNotificationPopupOpen(false);
+    persistPopupSeen(dontShowPopupAgain);
+  };
 
   useEffect(() => {
     if (isPremium || !usageStorageKey || !config) {
@@ -459,6 +565,32 @@ export default function AnalisadorPage() {
           </div>
           
           <div className="flex items-center gap-1.5 shrink-0">
+            {hasPopupContent && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  playSignalSound('click');
+                  handleOpenNotificationPopup();
+                }}
+                className={cn(
+                  "relative text-[0.6rem] font-black transition-all rounded-full border w-7 h-7 md:w-8 md:h-8 p-0 flex items-center justify-center shrink-0",
+                  hasUnreadPopup
+                    ? "border-primary/50 bg-primary/15 text-primary hover:bg-primary/25 shadow-[0_0_12px_rgba(255,193,7,0.25)]"
+                    : "border-white/5 text-muted-foreground hover:text-primary"
+                )}
+                title={hasUnreadPopup ? "Novidade! Clique para assistir" : (config?.analyzerPopupTitle || "Notificações e Vídeos")}
+              >
+                <Bell className={cn("h-3.5 w-3.5", hasUnreadPopup && "animate-bounce")} />
+                {hasUnreadPopup && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary shadow-[0_0_8px_rgba(255,193,7,0.9)]" />
+                  </span>
+                )}
+                <span className="sr-only">Notificações</span>
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"
@@ -652,6 +784,19 @@ export default function AnalisadorPage() {
       <VipUpgradeModal isOpen={isUpgradeModalOpen} onOpenChange={setUpgradeModalOpen} user={user} firestore={firestore} config={config} />
       <VipStatusModal isOpen={isStatusModalOpen} onOpenChange={setStatusModalOpen} vipStatus={(vipData as any)?.status} rejectedBrokerId={(vipData as any)?.brokerId} />
       <PrivacySettingsModal isOpen={isPrivacyModalOpen} onOpenChange={setPrivacyModalOpen} userProfile={userProfile} vipData={vipData} />
+      <AnalyzerPopupModal
+        isOpen={isNotificationPopupOpen}
+        onOpenChange={handleNotificationPopupOpenChange}
+        title={config?.analyzerPopupTitle}
+        message={config?.analyzerPopupMessage}
+        videoUrl={config?.analyzerPopupVideoUrl}
+        ctaText={config?.analyzerPopupCtaText}
+        ctaUrl={config?.analyzerPopupCtaUrl}
+        dontShowAgain={dontShowPopupAgain}
+        onDontShowAgainChange={setDontShowPopupAgain}
+        onConfirmClose={handleConfirmCloseNotificationPopup}
+        isNew={hasUnreadPopup}
+      />
 
       <Dialog open={isNewsWarningModalOpen} onOpenChange={setIsNewsWarningModalOpen}>
         <DialogContent className="max-w-lg bg-card/95 backdrop-blur-2xl border-white/10 rounded-3xl shadow-2xl">

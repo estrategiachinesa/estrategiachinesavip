@@ -130,7 +130,14 @@
         "otcExcellentFrequency": { "type": "number" },
         "blackFridayTheme": { "type": "boolean", "description": "Toggle Black Friday promotional theme on /vip" },
         "vipCheckoutUrl": { "type": "string", "description": "Standard VIP checkout link" },
-        "blackFridayUrl": { "type": "string", "description": "Promotional Black Friday checkout link" }
+        "blackFridayUrl": { "type": "string", "description": "Promotional Black Friday checkout link" },
+        "analyzerPopupEnabled": { "type": "boolean", "description": "Toggle post-login popup on /analisador" },
+        "analyzerPopupTitle": { "type": "string", "description": "Title of the post-login popup" },
+        "analyzerPopupMessage": { "type": "string", "description": "Message body of the post-login popup" },
+        "analyzerPopupVideoUrl": { "type": "string", "description": "YouTube link or video ID for the post-login popup" },
+        "analyzerPopupCtaText": { "type": "string", "description": "Optional CTA button label in the popup" },
+        "analyzerPopupCtaUrl": { "type": "string", "description": "Optional CTA button URL in the popup" },
+        "analyzerPopupVersion": { "type": "number", "description": "Campaign version number for forcing popup redisplay" }
       }
     }
   },

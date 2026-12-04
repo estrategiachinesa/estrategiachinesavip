@@ -21,6 +21,13 @@ export interface AppConfig {
   vipUrl?: string;
   vipCheckoutUrl?: string;
   blackFridayTheme?: boolean;
+  analyzerPopupEnabled?: boolean;
+  analyzerPopupTitle?: string;
+  analyzerPopupMessage?: string;
+  analyzerPopupVideoUrl?: string;
+  analyzerPopupCtaText?: string;
+  analyzerPopupCtaUrl?: string;
+  analyzerPopupVersion?: number;
   hourlySignalLimit: number;
   correlationChance: number;
   invertSignal: boolean;
@@ -87,6 +94,13 @@ const defaultConfig: AppConfig = {
     vipUrl: "https://pay.hotmart.com/T101931662P?checkoutMode=2",
     vipCheckoutUrl: "https://pay.hotmart.com/T101931662P?checkoutMode=2",
     blackFridayTheme: true,
+    analyzerPopupEnabled: false,
+    analyzerPopupTitle: "Comunicado Importante",
+    analyzerPopupMessage: "",
+    analyzerPopupVideoUrl: "",
+    analyzerPopupCtaText: "",
+    analyzerPopupCtaUrl: "",
+    analyzerPopupVersion: 1,
     hourlySignalLimit: 3,
     correlationChance: 0.7,
     invertSignal: false,
@@ -218,7 +232,7 @@ export const ConfigProvider: React.FC<{ children: ReactNode, affiliateId?: strin
     trackVisit();
 
     const unsubscribers: (() => void)[] = [];
-    const docPaths = ['links', 'limitation', 'time', 'remoteValues', 'registration', 'offer', 'analytics', 'pages', 'copy'];
+    const docPaths = ['links', 'limitation', 'time', 'remoteValues', 'registration', 'offer', 'analytics', 'pages', 'copy', 'analyzerPopup'];
     
     let loadedDocs = 0;
     const totalDocs = docPaths.length;

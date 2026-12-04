@@ -73,7 +73,9 @@ import {
   VolumeX,
   ShieldAlert,
   UserX,
-  Wallet
+  Wallet,
+  Bell,
+  PlayCircle
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -129,6 +131,7 @@ import { useAffiliateRouter } from '@/hooks/use-affiliate-router';
 import { useAppConfig } from '@/firebase/config-provider';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { extractYoutubeVideoId } from '@/components/app/analyzer-popup-modal';
 
 const ADMIN_EMAILS = ['chines@trader.com', 'estrategiachinesa@gmail.com'];
 
@@ -249,6 +252,16 @@ export default function AdminDashboard() {
   const [vipCheckoutUrl, setVipCheckoutUrl] = useState('https://pay.hotmart.com/T101931662P?checkoutMode=2');
   const [vipBlackFridayUrl, setVipBlackFridayUrl] = useState('https://pay.hotmart.com/E101943327K?checkoutMode=2&off=cy5v5mrr');
   const [isSavingVipOffer, setIsSavingVipOffer] = useState(false);
+
+  // Analyzer Popup & Notification Configs
+  const [popupEnabled, setPopupEnabled] = useState(false);
+  const [popupTitle, setPopupTitle] = useState('Comunicado Importante');
+  const [popupMessage, setPopupMessage] = useState('');
+  const [popupVideoUrl, setPopupVideoUrl] = useState('');
+  const [popupCtaText, setPopupCtaText] = useState('');
+  const [popupCtaUrl, setPopupCtaUrl] = useState('');
+  const [popupVersion, setPopupVersion] = useState(1);
+  const [isSavingPopup, setIsSavingPopup] = useState(false);
   
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
@@ -450,6 +463,7 @@ export default function AdminDashboard() {
         const timeSnap = await getDoc(doc(firestore, 'appConfig', 'time'));
         const copySnap = await getDoc(doc(firestore, 'appConfig', 'copy'));
         const offerSnap = await getDoc(doc(firestore, 'appConfig', 'offer'));
+        const popupSnap = await getDoc(doc(firestore, 'appConfig', 'analyzerPopup'));
 
         if (regSnap.exists()) setRegSecret(regSnap.data().registrationSecret || '');
         if (remoteSnap.exists()) {
@@ -480,6 +494,17 @@ export default function AdminDashboard() {
             if (data.blackFridayUrl) {
                 setVipBlackFridayUrl(data.blackFridayUrl);
             }
+        }
+
+        if (popupSnap.exists()) {
+            const data = popupSnap.data();
+            setPopupEnabled(data.analyzerPopupEnabled ?? false);
+            setPopupTitle(data.analyzerPopupTitle ?? 'Comunicado Importante');
+            setPopupMessage(data.analyzerPopupMessage ?? '');
+            setPopupVideoUrl(data.analyzerPopupVideoUrl ?? '');
+            setPopupCtaText(data.analyzerPopupCtaText ?? '');
+            setPopupCtaUrl(data.analyzerPopupCtaUrl ?? '');
+            setPopupVersion(Number(data.analyzerPopupVersion) || 1);
         }
 
         if (copySnap.exists()) {
@@ -643,6 +668,72 @@ export default function AdminDashboard() {
       });
     } catch (e) {
       toast({ variant: 'destructive', title: 'Erro ao salvar tema VIP' });
+    }
+  };
+
+  const handleToggleAnalyzerPopup = async (checked: boolean) => {
+    setPopupEnabled(checked);
+    if (!firestore) return;
+    try {
+      await setDoc(doc(firestore, 'appConfig', 'analyzerPopup'), { analyzerPopupEnabled: checked }, { merge: true });
+      toast({
+        title: checked ? 'Pop-up do Analisador Ativado 🔔' : 'Pop-up do Analisador Desativado',
+        description: checked
+          ? 'Usuários verão o pop-up após o login e o ícone de sino no topo.'
+          : 'O pop-up pós-login e o ícone de sino foram ocultados do /analisador.'
+      });
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao atualizar status do pop-up' });
+    }
+  };
+
+  const handleSaveAnalyzerPopup = async () => {
+    if (!firestore) return;
+    setIsSavingPopup(true);
+    try {
+      await setDoc(doc(firestore, 'appConfig', 'analyzerPopup'), {
+        analyzerPopupEnabled: popupEnabled,
+        analyzerPopupTitle: popupTitle.trim(),
+        analyzerPopupMessage: popupMessage.trim(),
+        analyzerPopupVideoUrl: popupVideoUrl.trim(),
+        analyzerPopupCtaText: popupCtaText.trim(),
+        analyzerPopupCtaUrl: popupCtaUrl.trim(),
+        analyzerPopupVersion: popupVersion,
+      }, { merge: true });
+      toast({
+        title: 'Pop-up Salvo com Sucesso',
+        description: 'Título, mensagem e vídeo do YouTube foram atualizados.'
+      });
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao salvar configurações do pop-up' });
+    } finally {
+      setIsSavingPopup(false);
+    }
+  };
+
+  const handleForcePopupRedisplay = async () => {
+    if (!firestore) return;
+    setIsSavingPopup(true);
+    const nextVersion = Date.now();
+    try {
+      setPopupVersion(nextVersion);
+      await setDoc(doc(firestore, 'appConfig', 'analyzerPopup'), {
+        analyzerPopupEnabled: popupEnabled,
+        analyzerPopupTitle: popupTitle.trim(),
+        analyzerPopupMessage: popupMessage.trim(),
+        analyzerPopupVideoUrl: popupVideoUrl.trim(),
+        analyzerPopupCtaText: popupCtaText.trim(),
+        analyzerPopupCtaUrl: popupCtaUrl.trim(),
+        analyzerPopupVersion: nextVersion,
+      }, { merge: true });
+      toast({
+        title: 'Nova Exibição Disparada! 🔔',
+        description: 'O sininho pulsará como "Novidade" e o pop-up abrirá novamente para todos os usuários.'
+      });
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao forçar nova exibição' });
+    } finally {
+      setIsSavingPopup(false);
     }
   };
 
@@ -2073,6 +2164,156 @@ export default function AdminDashboard() {
                     
                     <p className="text-[0.5rem] text-muted-foreground uppercase font-medium leading-tight">
                         * O link de checkout é atualizado instantaneamente para novos acessos na página /vip mantendo os cookies de afiliados.
+                    </p>
+                </div>
+            </Card>
+
+            {/* CONFIGURAÇÃO POP-UP E NOTIFICAÇÕES (/ANALISADOR) */}
+            <Card className="bg-card/40 border-white/5 p-6 rounded-2xl lg:col-span-2">
+                <div className="flex items-center justify-between mb-6">
+                    <div className="flex items-center gap-2">
+                        <Bell className="h-5 w-5 text-primary" />
+                        <h2 className="text-sm font-black uppercase tracking-widest">Pop-up &amp; Notificações (/analisador)</h2>
+                    </div>
+                    <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-[0.65rem] font-bold bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-white">
+                        <a href="/analisador" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1">
+                            <span>Ver /analisador</span>
+                            <ExternalLink className="h-3 w-3" />
+                        </a>
+                    </Button>
+                </div>
+
+                <div className="space-y-4">
+                    {/* TOGGLE ATIVAR / DESATIVAR */}
+                    <div className={cn(
+                        "p-3.5 rounded-xl border transition-all",
+                        popupEnabled
+                            ? "bg-primary/10 border-primary/40 shadow-sm"
+                            : "bg-white/5 border-white/10"
+                    )}>
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs font-black uppercase tracking-tight text-white flex items-center gap-1.5">
+                                        <BellRing className={cn("h-3.5 w-3.5", popupEnabled ? "text-primary" : "text-muted-foreground")} />
+                                        Exibir Pop-up Pós-Login e Sininho
+                                    </span>
+                                    <span className={cn(
+                                        "text-[0.55rem] font-black uppercase px-2 py-0.5 rounded-full border",
+                                        popupEnabled
+                                            ? "bg-primary/20 text-primary border-primary/40"
+                                            : "bg-white/10 text-muted-foreground border-white/10"
+                                    )}>
+                                        {popupEnabled ? 'Ativado' : 'Desativado'}
+                                    </span>
+                                </div>
+                                <p className="text-[0.6rem] text-muted-foreground leading-tight">
+                                    {popupEnabled
+                                        ? 'O pop-up abre após o login (1x por campanha/sessão) e fica disponível no sininho pulsante ao lado de "Sair".'
+                                        : 'O pop-up automático e o ícone de sino estão ocultos no /analisador.'}
+                                </p>
+                            </div>
+                            <Switch
+                                checked={popupEnabled}
+                                onCheckedChange={handleToggleAnalyzerPopup}
+                                className="scale-95"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <Label className="text-[0.6rem] font-bold uppercase opacity-60">Título do Pop-up</Label>
+                            <Input
+                                value={popupTitle}
+                                onChange={(e) => setPopupTitle(e.target.value)}
+                                placeholder="Ex: Aula Importante / Novidade no Analisador"
+                                className="bg-white/5 border-white/10 h-10 text-xs"
+                            />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <div className="flex items-center justify-between">
+                                <Label className="text-[0.6rem] font-bold uppercase opacity-60 flex items-center gap-1">
+                                    <PlayCircle className="h-3 w-3 text-red-400" /> Link do Vídeo (YouTube)
+                                </Label>
+                                {popupVideoUrl.trim() && (
+                                    <span className={cn(
+                                        "text-[0.55rem] font-mono font-bold",
+                                        extractYoutubeVideoId(popupVideoUrl) ? "text-emerald-400" : "text-amber-400"
+                                    )}>
+                                        {extractYoutubeVideoId(popupVideoUrl)
+                                            ? `ID: ${extractYoutubeVideoId(popupVideoUrl)}`
+                                            : 'Link externo'}
+                                    </span>
+                                )}
+                            </div>
+                            <Input
+                                value={popupVideoUrl}
+                                onChange={(e) => setPopupVideoUrl(e.target.value)}
+                                placeholder="https://www.youtube.com/watch?v=... ou https://youtu.be/..."
+                                className="bg-white/5 border-white/10 h-10 text-xs font-mono"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label className="text-[0.6rem] font-bold uppercase opacity-60">Mensagem do Pop-up</Label>
+                        <Textarea
+                            value={popupMessage}
+                            onChange={(e) => setPopupMessage(e.target.value)}
+                            placeholder="Escreva aqui o comunicado ou instruções que aparecerão abaixo do vídeo..."
+                            rows={3}
+                            className="bg-white/5 border-white/10 text-xs resize-y"
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <Label className="text-[0.6rem] font-bold uppercase opacity-60">Texto do Botão Opcional (CTA)</Label>
+                            <Input
+                                value={popupCtaText}
+                                onChange={(e) => setPopupCtaText(e.target.value)}
+                                placeholder="Ex: Entrar no Grupo VIP (deixe vazio p/ ocultar)"
+                                className="bg-white/5 border-white/10 h-10 text-xs"
+                            />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label className="text-[0.6rem] font-bold uppercase opacity-60">Link do Botão Opcional</Label>
+                            <Input
+                                value={popupCtaUrl}
+                                onChange={(e) => setPopupCtaUrl(e.target.value)}
+                                placeholder="https://..."
+                                className="bg-white/5 border-white/10 h-10 text-xs font-mono"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                        <Button
+                            onClick={handleSaveAnalyzerPopup}
+                            disabled={isSavingPopup}
+                            className="flex-1 h-10 bg-primary text-black font-black uppercase text-xs tracking-tight hover:bg-primary/90"
+                        >
+                            {isSavingPopup ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Save className="h-4 w-4 mr-1.5" />}
+                            Salvar Pop-up e Mensagem
+                        </Button>
+
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleForcePopupRedisplay}
+                            disabled={isSavingPopup}
+                            className="h-10 border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 font-black uppercase text-xs tracking-tight px-4"
+                        >
+                            <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+                            Forçar Nova Exibição p/ Todos
+                        </Button>
+                    </div>
+
+                    <p className="text-[0.55rem] text-muted-foreground leading-tight">
+                        * Use &quot;Forçar Nova Exibição p/ Todos&quot; sempre que trocar o vídeo/aviso: isso ativa a bolinha pulsante de &quot;Novidade&quot; no sininho e faz o pop-up abrir novamente após o login mesmo para quem já tinha dispensado o aviso anterior.
                     </p>
                 </div>
             </Card>
