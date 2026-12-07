@@ -33,12 +33,27 @@ export default function RegisterPage() {
   const [activationCode, setActivationCode] = useState('');
   const [isCodeLoading, setIsCodeLoading] = useState(false);
 
+  const requireActivationCode = config?.requireActivationCode ?? true;
+
   // Kill Switch Check
   useEffect(() => {
     if (config?.pages?.register === false) {
       router.replace('/');
     }
   }, [config, router]);
+
+  useEffect(() => {
+    if (isConfigLoading) return;
+    if (!requireActivationCode && registrationStep === 'codeValidation') {
+      setRegistrationStep('terms');
+    } else if (
+      requireActivationCode &&
+      registrationStep === 'terms' &&
+      localStorage.getItem('activationCodeValidated') !== 'true'
+    ) {
+      setRegistrationStep('codeValidation');
+    }
+  }, [isConfigLoading, requireActivationCode, registrationStep]);
 
   useEffect(() => {
     if (!isUserLoading && user) {
@@ -98,7 +113,7 @@ export default function RegisterPage() {
     }
 
     const isValidated = localStorage.getItem('activationCodeValidated');
-    if (isValidated !== 'true') {
+    if (requireActivationCode && isValidated !== 'true') {
         toast({ variant: 'destructive', title: 'Validação Necessária', description: 'Por favor, valide seu código de ativação novamente.' });
         setRegistrationStep('codeValidation');
         return;
@@ -155,7 +170,7 @@ export default function RegisterPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [isLoading, credentials, auth, toast, firestore]);
+  }, [isLoading, credentials, auth, toast, firestore, requireActivationCode]);
 
     useEffect(() => {
     const handleKeyPress = (event: KeyboardEvent) => {
@@ -189,7 +204,7 @@ export default function RegisterPage() {
     );
   }
 
-  if (isUserLoading) {
+  if (isUserLoading || isConfigLoading) {
       return (
           <div className="flex h-screen w-full items-center justify-center bg-black">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -236,7 +251,9 @@ export default function RegisterPage() {
           <DialogHeader className="text-center items-center">
             <DialogTitle className="text-2xl font-headline font-black uppercase">Atenção!</DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
-              Utilize obrigatoriamente o **mesmo e-mail** da sua compra na Hotmart para que o sistema valide o seu acesso vitalício.
+              {requireActivationCode
+                ? 'Utilize obrigatoriamente o mesmo e-mail da sua compra na Hotmart para que o sistema valide o seu acesso vitalício.'
+                : 'Leia e aceite os Termos de Uso abaixo para prosseguir com o seu cadastro.'}
             </DialogDescription>
           </DialogHeader>
            <div className="flex items-center space-x-3 pt-6 p-4 bg-white/5 rounded-xl border border-white/5">
@@ -259,7 +276,7 @@ export default function RegisterPage() {
 
   return (
     <>
-      {registrationStep === 'codeValidation' && renderCodeValidation()}
+      {requireActivationCode && registrationStep === 'codeValidation' && renderCodeValidation()}
       {registrationStep === 'terms' && renderTerms()}
       
       <div className="fixed inset-0 -z-10 h-full w-full grid-bg">
@@ -277,7 +294,7 @@ export default function RegisterPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">E-mail Hotmart</Label>
+              <Label htmlFor="email">{requireActivationCode ? 'E-mail Hotmart' : 'Seu E-mail'}</Label>
               <Input
                 id="email"
                 name="email"

@@ -124,6 +124,7 @@
       "type": "object",
       "properties": {
         "registrationSecret": { "type": "string" },
+        "requireActivationCode": { "type": "boolean", "description": "Toggle requiring activation secret key on /register" },
         "supportUrl": { "type": "string" },
         "hourlySignalLimit": { "type": "number" },
         "newsWarningDuration": { "type": "number" },

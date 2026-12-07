@@ -238,6 +238,7 @@ export default function AdminDashboard() {
 
   const [isConfigSaving, setIsConfigSaving] = useState(false);
   const [regSecret, setRegSecret] = useState('');
+  const [requireActivationCode, setRequireActivationCode] = useState(true);
   const [supportLink, setSupportLink] = useState('');
   const [showSecret, setShowSecret] = useState(false);
   const [invertSignals, setInvertSignals] = useState(false);
@@ -465,7 +466,10 @@ export default function AdminDashboard() {
         const offerSnap = await getDoc(doc(firestore, 'appConfig', 'offer'));
         const popupSnap = await getDoc(doc(firestore, 'appConfig', 'analyzerPopup'));
 
-        if (regSnap.exists()) setRegSecret(regSnap.data().registrationSecret || '');
+        if (regSnap.exists()) {
+            setRegSecret(regSnap.data().registrationSecret || '');
+            setRequireActivationCode(regSnap.data().requireActivationCode ?? true);
+        }
         if (remoteSnap.exists()) {
             setInvertSignals(remoteSnap.data().invertSignal || false);
             setNewsWarningDuration(remoteSnap.data().newsWarningDuration || 60);
@@ -591,7 +595,7 @@ export default function AdminDashboard() {
     setIsConfigSaving(true);
     try {
       await Promise.all([
-        setDoc(doc(firestore, 'appConfig', 'registration'), { registrationSecret: regSecret.trim() }, { merge: true }),
+        setDoc(doc(firestore, 'appConfig', 'registration'), { registrationSecret: regSecret.trim(), requireActivationCode }, { merge: true }),
         setDoc(doc(firestore, 'appConfig', 'remoteValues'), { 
             invertSignal: invertSignals,
             newsWarningDuration: newsWarningDuration,
@@ -684,6 +688,22 @@ export default function AdminDashboard() {
       });
     } catch (e) {
       toast({ variant: 'destructive', title: 'Erro ao atualizar status do pop-up' });
+    }
+  };
+
+  const handleToggleRequireActivationCode = async (checked: boolean) => {
+    setRequireActivationCode(checked);
+    if (!firestore) return;
+    try {
+      await setDoc(doc(firestore, 'appConfig', 'registration'), { requireActivationCode: checked }, { merge: true });
+      toast({
+        title: checked ? 'Chave de Ativação Ativada 🔐' : 'Chave de Ativação Desativada 🔓',
+        description: checked
+          ? 'A página /register agora exige a chave antes dos Termos de Uso.'
+          : 'A página /register agora pula a chave e vai direto para os Termos de Uso.'
+      });
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao atualizar exigência de chave' });
     }
   };
 
@@ -1971,16 +1991,38 @@ export default function AdminDashboard() {
                         </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                        <Label className="text-[0.6rem] font-bold uppercase opacity-60">Chave Secret (Hotmart)</Label>
-                        <div className="flex gap-2">
-                            <Input 
-                                type={showSecret ? "text" : "password"} 
-                                value={regSecret} 
-                                onChange={(e) => setRegSecret(e.target.value)} 
-                                className="bg-white/5 border-white/10 h-10 text-xs" 
-                            />
-                            <Button size="icon" variant="outline" className="h-10 w-10" onClick={() => setShowSecret(!showSecret)}>{showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</Button>
+                    <div className="space-y-2.5 p-3 bg-white/5 rounded-xl border border-white/5">
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-col">
+                                <Label className="text-[0.6rem] font-black uppercase tracking-widest flex items-center gap-1.5">
+                                    <span>Chave de Ativação (/register)</span>
+                                    <span className={cn(
+                                        "text-[0.5rem] font-black uppercase px-1.5 py-0.5 rounded-full border",
+                                        requireActivationCode
+                                            ? "bg-primary/20 text-primary border-primary/30"
+                                            : "bg-white/10 text-muted-foreground border-white/10"
+                                    )}>
+                                        {requireActivationCode ? 'Ativada' : 'Desativada'}
+                                    </span>
+                                </Label>
+                                <span className="text-[0.5rem] font-bold text-muted-foreground uppercase">
+                                    {requireActivationCode ? 'Exige código antes dos Termos' : 'Pula direto para os Termos'}
+                                </span>
+                            </div>
+                            <Switch checked={requireActivationCode} onCheckedChange={handleToggleRequireActivationCode} />
+                        </div>
+
+                        <div className={cn("space-y-1.5 transition-opacity", !requireActivationCode && "opacity-50")}>
+                            <Label className="text-[0.6rem] font-bold uppercase opacity-60">Chave Secret (Hotmart)</Label>
+                            <div className="flex gap-2">
+                                <Input 
+                                    type={showSecret ? "text" : "password"} 
+                                    value={regSecret} 
+                                    onChange={(e) => setRegSecret(e.target.value)} 
+                                    className="bg-black/30 border-white/10 h-9 text-xs" 
+                                />
+                                <Button size="icon" variant="outline" className="h-9 w-9" onClick={() => setShowSecret(!showSecret)}>{showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</Button>
+                            </div>
                         </div>
                     </div>
 

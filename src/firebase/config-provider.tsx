@@ -32,6 +32,7 @@ export interface AppConfig {
   correlationChance: number;
   invertSignal: boolean;
   registrationSecret: string;
+  requireActivationCode?: boolean;
   price: string;
   vipVslId?: string;
   afiliados: { [key: string]: string };
@@ -111,6 +112,7 @@ const defaultConfig: AppConfig = {
     newsWarningDuration: 60,
     otcExcellentFrequency: 4,
     registrationSecret: "chines_2026",
+    requireActivationCode: true,
     price: "R$ 197",
     vipVslId: "8RebjHIi7Ok",
     visitCount: 0,
